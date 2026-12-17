@@ -11,7 +11,7 @@ import {
   validarCostosEstandar,
   mesCostoValido,
 } from '../../core/costos-estandar.service';
-import { CostosProduccionService } from '../../core/costos-produccion.service';
+import { CostosProduccionService, resolverEmpaque } from '../../core/costos-produccion.service';
 import { resolverManoObra, mesActualEcuador } from '../../core/costos-calculos';
 import { resolverGastosIndirectos } from '../../core/gastos-indirectos-calculos';
 import { DESPLEGABLES_SCROLL_PROVIDERS } from '../../core/desplegables-scroll';
@@ -270,6 +270,7 @@ export class Administracion implements OnInit, OnDestroy {
       } else {
         const datos = await this.produccion.cargar(id);
         if (version !== this.versionEstandar) return;
+        const empaque = resolverEmpaque(datos, mes);
         const mesMano = mes ? `${mes}-01` : datos.manoObra.map((r) => r.mes).sort()[0];
         const mesGif = mes || datos.gastosIndirectos.map((r) => r.mes.slice(0, 7)).sort()[0];
         const presentacion = mes
@@ -284,8 +285,8 @@ export class Administracion implements OnInit, OnDestroy {
               ? (this.data.materiaPrimaDelMes(presentacion, mes)?.costo ?? null)
               : null
             : this.costoSku(id),
-          empaque: datos.empaqueSinDato ? null : datos.costoEmpaque,
-          carton: datos.cartonSinDato ? null : datos.costoCarton,
+          empaque: empaque.empaqueSinDato ? null : empaque.costoEmpaque,
+          carton: empaque.cartonSinDato ? null : empaque.costoCarton,
           manoObra: mesMano
             ? (resolverManoObra(datos.manoObra, mesMano)?.costo_unitario ?? null)
             : null,

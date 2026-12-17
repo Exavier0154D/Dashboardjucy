@@ -213,8 +213,7 @@ select {
 .material-filter {
   min-width: 0;
 }
-.material-search,
-.history-date {
+.material-search {
   width: 100%;
   background: #fff;
   border-radius: 14px;
@@ -228,9 +227,6 @@ select {
   --mat-form-field-outlined-input-text-color: #214438;
   --mat-form-field-outlined-focus-label-text-color: #19734d;
   --mat-form-field-outlined-container-color: #fff;
-}
-.history-date {
-  min-width: 0;
 }
 .history-period-select {
   box-sizing: border-box;
@@ -269,33 +265,11 @@ select {
 .year-filter .history-period-select {
   background: linear-gradient(135deg, #ffffff, #f0faf4);
 }
-.period-steps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-  min-width: 0;
-}
-.period-step {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-}
-.period-step-label {
-  color: #718b7e;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.material-search input[matInput],
-.history-date input[matInput] {
+.material-search input[matInput] {
   padding: 0;
   border: 0;
   border-radius: 0;
   min-height: 0;
-}
-.history-date input {
-  cursor: pointer;
 }
 .material-search button {
   background: transparent;
@@ -570,8 +544,7 @@ select {
 .material-history .material-search {
   box-shadow: 0 2px 9px #214d390b;
 }
-.material-history .material-search,
-.material-history .history-date {
+.material-history .material-search {
   --mat-form-field-outlined-container-shape: 14px;
   --mat-form-field-outlined-outline-color: #dce9e2;
   --mat-form-field-outlined-focus-outline-color: #287c64;
@@ -664,10 +637,6 @@ select {
   }
   .material-history .filters {
     padding: 14px;
-  }
-  .material-history .history-date {
-    min-width: 0;
-    flex-basis: 100%;
   }
   .material-history .metrics {
     gap: 10px;

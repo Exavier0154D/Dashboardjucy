@@ -6,13 +6,9 @@ import { SelectionService } from './selection.service';
 import {
   calcularSerie,
   MaterialBase,
-  PrecioSemanal,
+  PrecioMensual,
 } from '../shared/historico-costos/historico-calculos';
-import {
-  calcularMateriaPrimaMensual,
-  calcularMateriaPrimaEnFecha,
-  semanasDePrecios,
-} from './materia-prima-calculos';
+import { calcularMateriaPrimaMensual } from './materia-prima-calculos';
 import {
   EmpaqueDb,
   FormulaDb,
@@ -34,7 +30,7 @@ export class DataService {
   readonly cargado = signal(false);
   readonly error = signal<string | null>(null);
   private readonly materialesHistoricos = signal<MaterialBase[]>([]);
-  private readonly preciosHistoricos = signal<PrecioSemanal[]>([]);
+  private readonly preciosHistoricos = signal<PrecioMensual[]>([]);
   private pendiente: Promise<boolean> | null = null;
 
   constructor() {
@@ -66,7 +62,7 @@ export class DataService {
   }
 
   mesesPreciosDisponibles(): string[] {
-    return [...new Set(this.preciosHistoricos().map((p) => p.semana.slice(0, 7)))].sort();
+    return [...new Set(this.preciosHistoricos().map((p) => p.mes.slice(0, 7)))].sort();
   }
 
   mesesMateriaPrima(presentacion: Presentacion): string[] {
@@ -75,27 +71,9 @@ export class DataService {
       ...new Set(
         this.preciosHistoricos()
           .filter((p) => ids.has(p.materia_prima_id))
-          .map((p) => p.semana.slice(0, 7)),
+          .map((p) => p.mes.slice(0, 7)),
       ),
     ].sort();
-  }
-
-  materiaPrimaEnFecha(presentacion: Presentacion, fecha: string) {
-    if (!this.cargado() || !fecha) return null;
-    return calcularMateriaPrimaEnFecha(
-      presentacion,
-      fecha,
-      this.materialesHistoricos(),
-      this.preciosHistoricos(),
-    );
-  }
-
-  semanasMateriaPrima(presentaciones: Presentacion[], mes: string): string[] {
-    return semanasDePrecios(
-      mes,
-      this.preciosHistoricos(),
-      new Set(presentaciones.flatMap((p) => p.items.map((i) => i.materiaPrimaId))),
-    );
   }
 
   empaquesDePresentacion(presentacionId: number): Empaque[] {
@@ -158,7 +136,10 @@ export class DataService {
             'id,presentacion_id,tipo,costo,estado,producto_origen_id',
             ['id'],
           ),
-          this.leer<PrecioSemanal>('precio_historico', 'materia_prima_id,semana,costo_kg', ['id']),
+          this.leer<PrecioMensual>('precio_mensual', 'materia_prima_id,mes,costo_kg', [
+            'materia_prima_id',
+            'mes',
+          ]),
         ]);
       const materialesHistoricos = materiasPrimas.map((m) => ({
         id: Number(m.id),
@@ -167,10 +148,10 @@ export class DataService {
       }));
       const preciosHistoricos = precios.map((p) => {
         if (p.costo_kg == null || String(p.costo_kg).trim() === '')
-          throw new Error('Hay un precio histórico sin costo.');
+          throw new Error('Hay un precio mensual sin costo.');
         return {
           materia_prima_id: Number(p.materia_prima_id),
-          semana: p.semana,
+          mes: p.mes,
           costo_kg: Number(p.costo_kg),
         };
       });

@@ -2,7 +2,11 @@ import { Component, computed, effect, inject, signal, PLATFORM_ID } from '@angul
 
 import { DatePipe, DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CostosProduccionService, CostosPresentacion } from '../../core/costos-produccion.service';
+import {
+  CostosProduccionService,
+  CostosPresentacion,
+  resolverEmpaque,
+} from '../../core/costos-produccion.service';
 import { resolverManoObra, sumarCostoFinal, mesActualEcuador } from '../../core/costos-calculos';
 import { resolverGastosIndirectos } from '../../core/gastos-indirectos-calculos';
 
@@ -226,20 +230,10 @@ export class Estandar {
   readonly cargandoCostos = signal(false);
   readonly errorCostos = signal<string | null>(null);
   readonly mesSeleccionado = this.selectionService.mesCostosSeleccionado;
-  private readonly indiceSemana = signal(0);
-  readonly semanas = computed(() => {
-    const presentacion = this.presentacionActual();
-    return presentacion
-      ? this.data.semanasMateriaPrima([presentacion], this.mesSeleccionado())
-      : [];
-  });
-  readonly semanaSeleccionada = computed(
-    () => this.semanas()[Math.min(this.indiceSemana(), this.semanas().length - 1)] ?? '',
-  );
   readonly valoracionMateriaPrima = computed(() => {
     const presentacion = this.presentacionActual();
-    return presentacion && this.semanaSeleccionada()
-      ? this.data.materiaPrimaEnFecha(presentacion, this.semanaSeleccionada())
+    return presentacion && this.mesSeleccionado()
+      ? this.data.materiaPrimaDelMes(presentacion, this.mesSeleccionado())
       : null;
   });
   readonly meses = computed(() => {
@@ -252,8 +246,12 @@ export class Estandar {
       ]),
     ].sort();
   });
-  readonly costoEmpaque = computed(() => this.costosActuales()?.costoEmpaque ?? null);
-  readonly costoCarton = computed(() => this.costosActuales()?.costoCarton ?? null);
+  readonly empaqueDelMes = computed(() => {
+    const costos = this.costosActuales();
+    return costos ? resolverEmpaque(costos, this.mesSeleccionado()) : null;
+  });
+  readonly costoEmpaque = computed(() => this.empaqueDelMes()?.costoEmpaque ?? null);
+  readonly costoCarton = computed(() => this.empaqueDelMes()?.costoCarton ?? null);
   readonly costoMateriaPrima = computed(() => {
     return this.valoracionMateriaPrima()?.costo ?? null;
   });
@@ -317,20 +315,12 @@ export class Estandar {
   }
 
   cambiarMes(mes: string): void {
-    if (this.meses().includes(mes)) {
-      this.mesSeleccionado.set(mes);
-      this.indiceSemana.set(0);
-    }
+    if (this.meses().includes(mes)) this.mesSeleccionado.set(mes);
   }
 
   esCostoReferencia(mes: string): boolean {
     const presentacion = this.presentacionActual();
     return !!mes && !!presentacion && !this.data.mesesMateriaPrima(presentacion).includes(mes);
-  }
-
-  cambiarSemana(fecha: string): void {
-    const indice = this.semanas().indexOf(fecha);
-    if (indice >= 0) this.indiceSemana.set(indice);
   }
 
   nombreMes(mes: string): string {

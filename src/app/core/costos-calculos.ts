@@ -161,6 +161,39 @@ export interface ResumenEmpaque {
 }
 
 
+/** Precio de un tipo de empaque desde el primer día de un mes. El cartón es por caja completa. */
+export interface EmpaqueMensual {
+  tipo: string;
+  mes: string;
+  costo: number;
+}
+
+/** Resumen vigente desde cada mes con cambios; lo que no cambia conserva el precio anterior. */
+export function calcularEmpaquesPorMes(
+  base: Record<string, unknown>[],
+  mensuales: EmpaqueMensual[],
+  presentacionId: number,
+  litros: number,
+  requeridos: readonly TipoEmpaque[] = TIPOS_EMPAQUE_BASE,
+): (ResumenEmpaque & { mes: string })[] {
+  const claves = new Set<string>();
+  for (const { tipo, mes } of mensuales) {
+    if (!fechaValida(mes) || !mes.endsWith('-01'))
+      throw new Error('El precio de empaque debe corresponder al primer día del mes.');
+    if (claves.has(`${tipo}:${mes}`)) throw new Error(`Empaque duplicado para ${tipo} en ${mes}.`);
+    claves.add(`${tipo}:${mes}`);
+  }
+  const vigentes = new Map(base.map((fila) => [String(fila['tipo']), fila]));
+  return [...new Set(mensuales.map((m) => m.mes))].sort().map((mes) => {
+    for (const { tipo, costo } of mensuales.filter((m) => m.mes === mes))
+      vigentes.set(tipo, { presentacion_id: presentacionId, tipo, costo, estado: 'confirmado' });
+    return {
+      mes: mes.slice(0, 7),
+      ...calcularEmpaque([...vigentes.values()], presentacionId, litros, requeridos),
+    };
+  });
+}
+
 export function calcularEmpaque(
   filas: Record<string, unknown>[],
   presentacionId: number,

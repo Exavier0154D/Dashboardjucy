@@ -71,11 +71,8 @@ function datos(): TablasCatalogo {
 describe('Extracción dinámica desde agua aprovechable y precio confirmado', () => {
   const materiales = [{ id: 57, nombre: 'Coco', costo_kg: 0.35 }];
   const precios = [
-    { materia_prima_id: 57, semana: '2026-02-01', costo_kg: 0.24 },
-    { materia_prima_id: 57, semana: '2026-02-15', costo_kg: 0.25 },
-    { materia_prima_id: 57, semana: '2026-03-01', costo_kg: 0.23 },
-    { materia_prima_id: 57, semana: '2026-03-15', costo_kg: 0.29 },
-    { materia_prima_id: 57, semana: '2026-03-22', costo_kg: 0.22 },
+    { materia_prima_id: 57, mes: '2026-02-01', costo_kg: 0.25 },
+    { materia_prima_id: 57, mes: '2026-03-01', costo_kg: 0.22 },
   ];
 
   it('ejecuta 0.2395 / 0.22 × 0.35 en el catálogo, dejando el kg registrado solo como referencia', () => {
@@ -124,7 +121,7 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
     expect(febrero.detalle[0].precioKg).toBe(0.25);
     expect(marzo.detalle[0].precioKg).toBe(0.22);
     expect(calcularMateriaPrimaEnFecha(p, '2026-03-01', materiales, precios)!.costo).toBeCloseTo(
-      1.0886363636363636 * 0.23,
+      1.0886363636363636 * 0.22,
       12,
     );
     const serie = calcularSerie(

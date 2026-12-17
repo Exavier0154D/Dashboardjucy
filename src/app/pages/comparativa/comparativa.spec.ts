@@ -162,10 +162,9 @@ describe('Comparativa con el estándar', () => {
         mes,
         [{ id: 57, nombre: 'Coco', costo_kg: 0.35 }],
         [
-          { materia_prima_id: 57, semana: '2026-01-01', costo_kg: 0.24 },
-          { materia_prima_id: 57, semana: '2026-01-20', costo_kg: 0.26 },
-          { materia_prima_id: 57, semana: '2026-02-15', costo_kg: 0.25 },
-          { materia_prima_id: 57, semana: '2026-03-22', costo_kg: 0.22 },
+          { materia_prima_id: 57, mes: '2026-01-01', costo_kg: 0.26 },
+          { materia_prima_id: 57, mes: '2026-02-01', costo_kg: 0.25 },
+          { materia_prima_id: 57, mes: '2026-03-01', costo_kg: 0.22 },
         ],
       ),
     );

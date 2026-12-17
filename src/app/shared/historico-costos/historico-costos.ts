@@ -11,15 +11,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { DatePipe, DecimalPipe, isPlatformBrowser } from '@angular/common';
+import { DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSelectModule } from '@angular/material/select';
-import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { coincideBusqueda } from '../../core/busqueda-texto';
 import { DESPLEGABLES_SCROLL_PROVIDERS } from '../../core/desplegables-scroll';
 import { mesActualEcuador } from '../../core/costos-calculos';
@@ -29,14 +27,18 @@ import { ChartConfiguration, ChartData } from 'chart.js';
 import { SupabaseService } from '../../core/supabase.service';
 import { SelectionService } from '../../core/selection.service';
 import { Producto, Presentacion } from '../../models/producto.model';
-import { CostosProduccionService, CostosPresentacion } from '../../core/costos-produccion.service';
+import {
+  CostosProduccionService,
+  CostosPresentacion,
+  resolverEmpaque,
+} from '../../core/costos-produccion.service';
 import {
   agregarCostosProduccion,
   calcularSerie,
   fechaHistoricaValida,
   CantidadMaterial,
   MaterialBase,
-  PrecioSemanal,
+  PrecioMensual,
 } from './historico-calculos';
 
 @Component({
@@ -44,21 +46,15 @@ import {
   standalone: true,
   imports: [
     DecimalPipe,
-    DatePipe,
     BaseChartDirective,
     MatAutocompleteModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
     MatButtonModule,
-    MatDatepickerModule,
     MatSelectModule,
   ],
-  providers: [
-    ...DESPLEGABLES_SCROLL_PROVIDERS,
-    provideNativeDateAdapter(),
-    { provide: MAT_DATE_LOCALE, useValue: 'es-EC' },
-  ],
+  providers: [...DESPLEGABLES_SCROLL_PROVIDERS],
   templateUrl: './historico-costos.html',
   styleUrl: './historico-costos.css',
 })
@@ -90,14 +86,14 @@ export class HistoricoCostos implements OnInit, OnDestroy {
   private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly zona = inject(NgZone);
   readonly materiales = signal<MaterialBase[]>([]);
-  private readonly precios = signal<PrecioSemanal[]>([]);
-  readonly fechaLimitePrecios = computed(
+  private readonly precios = signal<PrecioMensual[]>([]);
+  readonly ultimoMesPrecios = computed(
     () =>
       this.precios()
         .filter(
           (precio) => this.modo() !== 'materia' || precio.materia_prima_id === this.materiaId(),
         )
-        .map((precio) => precio.semana)
+        .map((precio) => precio.mes)
         .sort()
         .at(-1) ?? '',
   );
@@ -113,48 +109,23 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     typeof valor === 'string' ? valor : (valor?.nombre ?? '');
   readonly desde = signal('');
   readonly hasta = signal('');
-  readonly mesDesde = signal('');
-  readonly mesHasta = signal('');
   readonly aniosDisponibles = computed(() =>
-    [...new Set([this.anioActual, ...this.precios().map((precio) => precio.semana.slice(0, 4))])]
+    [...new Set([this.anioActual, ...this.precios().map((precio) => precio.mes.slice(0, 4))])]
       .sort()
       .reverse(),
   );
-  readonly fechasDisponibles = computed(() =>
-    [
-      ...new Set([
-        ...Array.from({ length: 12 }, (_, indice) => indice + 1).flatMap((mes) =>
-          [1, 8, 15, 22, 29]
-            .filter((dia) => dia <= new Date(Number(this.anio()), mes, 0).getDate())
-            .map(
-              (dia) =>
-                `${this.anio()}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`,
-            ),
-        ),
-        ...this.precios()
-          .filter(
-            (precio) =>
-              precio.materia_prima_id === this.materiaId() &&
-              precio.semana.startsWith(`${this.anio()}-`),
-          )
-          .map((precio) => precio.semana),
-      ]),
-    ].sort(),
+  /** Doce meses del año activo, como primer día de cada mes. */
+  readonly mesesAnio = computed(() =>
+    Array.from(
+      { length: 12 },
+      (_, indice) => `${this.anio()}-${String(indice + 1).padStart(2, '0')}-01`,
+    ),
   );
-  readonly fechasHasta = computed(() =>
-    this.fechasDisponibles().filter((fecha) => fecha >= this.desde()),
+  readonly mesesDesde = computed(() =>
+    this.modo() === 'materia' ? this.mesesAnio() : this.periodos(),
   );
-  readonly mesesDesde = computed(() => [
-    ...new Set(this.fechasDisponibles().map((fecha) => fecha.slice(0, 7))),
-  ]);
   readonly mesesHasta = computed(() =>
-    this.desde() ? this.mesesDesde().filter((mes) => mes >= this.desde().slice(0, 7)) : [],
-  );
-  readonly semanasDesde = computed(() =>
-    this.fechasDisponibles().filter((fecha) => fecha.slice(0, 7) === this.mesDesde()),
-  );
-  readonly semanasHasta = computed(() =>
-    this.fechasHasta().filter((fecha) => fecha.slice(0, 7) === this.mesHasta()),
+    this.desde() ? this.mesesDesde().filter((mes) => mes >= this.desde()) : [],
   );
   private claveRangoMateria = '';
   seleccionarAnio(anio: string): void {
@@ -163,15 +134,8 @@ export class HistoricoCostos implements OnInit, OnDestroy {
   seleccionarMes(campo: 'desde' | 'hasta', mes: string): void {
     const meses = campo === 'desde' ? this.mesesDesde() : this.mesesHasta();
     if (!meses.includes(mes)) return;
-    if (campo === 'desde') {
-      this.mesDesde.set(mes);
-      this.desde.set('');
-      this.mesHasta.set('');
-      this.hasta.set('');
-    } else {
-      this.mesHasta.set(mes);
-      this.hasta.set('');
-    }
+    this[campo].set(mes);
+    if (campo === 'desde' && this.hasta() && this.hasta() < mes) this.hasta.set('');
   }
   nombreMes(mes: string): string {
     const nombres = [
@@ -190,53 +154,15 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     ];
     return nombres[Number(mes.slice(5, 7)) - 1];
   }
-  etiquetaSemana(fecha: string): string {
-    const [anio, mes, dia] = fecha.split('-');
-    return `${dia}/${mes}/${anio}`;
+  etiquetaMes(mes: string): string {
+    return `${this.nombreMes(mes)} ${mes.slice(0, 4)}`;
   }
   private sincronizarRangoMateria(): void {
     const clave = `${this.materiaId() ?? ''}:${this.anio()}`;
-    const fechas = this.fechasDisponibles();
-    const cambio = clave !== this.claveRangoMateria;
+    if (clave === this.claveRangoMateria) return;
     this.claveRangoMateria = clave;
-    if (cambio) {
-      this.mesDesde.set('');
-      this.mesHasta.set('');
-      this.desde.set('');
-      this.hasta.set('');
-    } else {
-      if (this.desde() && !fechas.includes(this.desde())) this.desde.set('');
-      if (this.hasta() && !fechas.includes(this.hasta())) this.hasta.set('');
-      if (!this.desde()) {
-        this.mesHasta.set('');
-        this.hasta.set('');
-      }
-    }
-  }
-  seleccionarCorte(campo: 'desde' | 'hasta', fecha: string): void {
-    if (!this.fechasDisponibles().includes(fecha)) return;
-    if (campo === 'desde') {
-      if (fecha.slice(0, 7) !== this.mesDesde()) return;
-      this.desde.set(fecha);
-      if (this.hasta() && this.hasta() < fecha) {
-        this.mesHasta.set('');
-        this.hasta.set('');
-      }
-    } else if (this.desde() && fecha >= this.desde() && fecha.slice(0, 7) === this.mesHasta()) {
-      this.hasta.set(fecha);
-    }
-  }
-  fechaCalendario(fecha: string): Date | null {
-    if (!fecha) return null;
-    const [anio, mes, dia] = fecha.split('-').map(Number);
-    return new Date(anio, mes - 1, dia);
-  }
-  seleccionarFecha(campo: 'desde' | 'hasta', fecha: Date | null): void {
-    this[campo].set(
-      fecha && !Number.isNaN(fecha.getTime())
-        ? `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
-        : '',
-    );
+    this.desde.set('');
+    this.hasta.set('');
   }
   readonly cargando = signal(true);
   readonly cargandoProducto = signal(false);
@@ -247,11 +173,12 @@ export class HistoricoCostos implements OnInit, OnDestroy {
   private consultando = false;
   private destruido = false;
 
-  readonly semanas = computed(() => {
+  /** Meses con registros, como primer día de cada mes. */
+  readonly periodos = computed(() => {
     const ids = new Set(this.cantidades().map((c) => c.materia_prima_id));
     const fechas = this.precios()
       .filter((p) => this.modo() === 'materia' || ids.has(p.materia_prima_id))
-      .map((p) => p.semana);
+      .map((p) => p.mes);
     if (this.modo() === 'producto') {
       const costos = this.costosActuales();
       fechas.push(...(costos?.manoObra ?? []).map((m) => m.mes));
@@ -265,9 +192,8 @@ export class HistoricoCostos implements OnInit, OnDestroy {
       !fechaHistoricaValida(this.desde()) ||
       !fechaHistoricaValida(this.hasta()) ||
       this.desde() > this.hasta() ||
-      (this.modo() === 'materia' &&
-        (!this.fechasDisponibles().includes(this.desde()) ||
-          !this.fechasDisponibles().includes(this.hasta()))),
+      !this.mesesDesde().includes(this.desde()) ||
+      !this.mesesDesde().includes(this.hasta()),
   );
   readonly materiaActual = computed(
     () => this.materiales().find((m) => m.id === this.materiaId()) ?? null,
@@ -297,25 +223,36 @@ export class HistoricoCostos implements OnInit, OnDestroy {
       this.modo() === 'materia'
         ? [{ materia_prima_id: this.materiaId()!, kg: 1 }]
         : this.cantidades();
-    const cortes = this.modo() === 'materia' ? this.fechasDisponibles() : this.semanas();
-    const fechas = [...new Set([...cortes, this.desde(), this.hasta()])].sort();
     return calcularSerie(
-      fechas.filter((s) => s >= this.desde() && s <= this.hasta()),
+      this.mesesDesde().filter((mes) => mes >= this.desde() && mes <= this.hasta()),
       cantidades,
       this.materiales(),
       this.precios(),
       this.modo() === 'producto' ? this.presentacion() : null,
     );
   });
+  /** Empaque vigente en cada mes de la serie. */
+  readonly empaques = computed(() => {
+    const costos = this.costosActuales();
+    return costos ? this.serie().map((p) => resolverEmpaque(costos, p.fecha.slice(0, 7))) : [];
+  });
+  readonly avisosEmpaque = computed(() => ({
+    empaqueEstimado: this.empaques().some((e) => e.empaqueEstimado),
+    empaqueSinDato: this.empaques().some((e) => e.empaqueSinDato),
+    cartonEstimado: this.empaques().some((e) => e.cartonEstimado),
+    cartonSinDato: this.empaques().some((e) => e.cartonSinDato),
+  }));
   readonly serieFinal = computed(() => {
     const costos = this.costosActuales();
     return this.modo() === 'producto' && costos
-      ? agregarCostosProduccion(
-          this.serie(),
-          costos.costoEmpaque,
-          costos.manoObra,
-          costos.gastosIndirectos,
-          costos.costoCarton,
+      ? this.serie().flatMap((punto, i) =>
+          agregarCostosProduccion(
+            [punto],
+            this.empaques()[i].costoEmpaque,
+            costos.manoObra,
+            costos.gastosIndirectos,
+            this.empaques()[i].costoCarton,
+          ),
         )
       : [];
   });
@@ -335,11 +272,11 @@ export class HistoricoCostos implements OnInit, OnDestroy {
       ultimo,
       diferencia: ultimo - inicial,
       porcentaje: inicial === 0 ? null : ((ultimo - inicial) / inicial) * 100,
-      semanasBase: puntos.filter((p) => p.conBase > 0).length,
+      mesesBase: puntos.filter((p) => p.conBase > 0).length,
     };
   });
   readonly chartData = computed<ChartData<'line'>>(() => ({
-    labels: this.serie().map((p) => p.semana.split('-').reverse().join('/')),
+    labels: this.serie().map((p) => this.etiquetaMes(p.fecha)),
     datasets: [
       {
         label: this.modo() === 'materia' ? 'Precio USD/kg' : 'Costo MP USD/presentación',
@@ -411,14 +348,14 @@ export class HistoricoCostos implements OnInit, OnDestroy {
                       anterior.costo > 0
                         ? ` (${cambio > 0 ? '+' : ''}${((cambio / anterior.costo) * 100).toFixed(2)} %)`
                         : ''
-                    } respecto a la fecha anterior`;
+                    } respecto al mes anterior`;
               return [
                 variacion,
                 punto.conBase > 0 ? `${punto.conBase} materia(s) con precio base histórico` : '',
                 punto.conAnterior
                   ? `${punto.conAnterior} materia(s) mantienen un precio anterior vigente`
                   : '',
-                !punto.conBase && !punto.conAnterior ? 'Precios registrados en esta fecha' : '',
+                !punto.conBase && !punto.conAnterior ? 'Precios registrados en este mes' : '',
               ].filter(Boolean);
             },
           },
@@ -428,7 +365,7 @@ export class HistoricoCostos implements OnInit, OnDestroy {
         x: {
           border: { display: false },
           grid: { display: false },
-          title: { display: true, text: 'Fecha' },
+          title: { display: true, text: 'Mes' },
           ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 12 },
         },
         y: {
@@ -495,15 +432,17 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     if (this.temporizador !== null) clearInterval(this.temporizador);
   }
 
-  private async todasLasFilas(tabla: string, columnas: string): Promise<Record<string, unknown>[]> {
+  private async todasLasFilas(
+    tabla: string,
+    columnas: string,
+    orden: string[],
+  ): Promise<Record<string, unknown>[]> {
     const filas: Record<string, unknown>[] = [];
     let inicio = 0;
     while (true) {
-      const { data, error, count } = await this.db
-        .from(tabla)
-        .select(columnas, { count: 'exact' })
-        .order('id')
-        .range(inicio, inicio + 499);
+      let consulta = this.db.from(tabla).select(columnas, { count: 'exact' });
+      for (const columna of orden) consulta = consulta.order(columna);
+      const { data, error, count } = await consulta.range(inicio, inicio + 499);
       if (error) throw error;
       if (data === null || count === null) throw new Error(`Respuesta incompleta de ${tabla}.`);
       const pagina = data as unknown as Record<string, unknown>[];
@@ -520,38 +459,41 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     const solicitud = this.solicitud;
     const producto = this.producto(),
       presentacion = this.presentacion();
-    const semanasAnteriores = this.semanas();
-    const hastaAnterior = semanasAnteriores[semanasAnteriores.length - 1];
+    const periodosAnteriores = this.periodos();
+    const hastaAnterior = periodosAnteriores[periodosAnteriores.length - 1];
     if (!silencioso) this.cargando.set(true);
     this.error.set(null);
     try {
       const [materias, precios] = await Promise.all([
-        this.todasLasFilas('materia_prima', 'id,nombre,costo_kg,costo_base_historico'),
-        this.todasLasFilas('precio_historico', 'id,materia_prima_id,semana,costo_kg'),
+        this.todasLasFilas('materia_prima', 'id,nombre,costo_kg,costo_base_historico', ['id']),
+        this.todasLasFilas('precio_mensual', 'materia_prima_id,mes,costo_kg', [
+          'materia_prima_id',
+          'mes',
+        ]),
       ]);
       if (
         materias.some((m) => m['costo_kg'] == null) ||
         precios.some((p) => p['costo_kg'] == null)
       ) {
-        throw new Error('Hay materias primas o registros históricos sin precio.');
+        throw new Error('Hay materias primas o registros mensuales sin precio.');
       }
       const materiales: MaterialBase[] = materias.map((m) => ({
         id: Number(m['id']),
         nombre: String(m['nombre']),
         costo_kg: Number(m['costo_base_historico'] ?? m['costo_kg']),
       }));
-      const historicos: PrecioSemanal[] = precios.map((p) => ({
+      const historicos: PrecioMensual[] = precios.map((p) => ({
         materia_prima_id: Number(p['materia_prima_id']),
-        semana: String(p['semana']),
+        mes: String(p['mes']),
         costo_kg: Number(p['costo_kg']),
       }));
       if (
         materiales.some((m) => !Number.isFinite(m.costo_kg) || m.costo_kg < 0) ||
         historicos.some(
-          (p) => !Number.isFinite(p.costo_kg) || p.costo_kg < 0 || !fechaHistoricaValida(p.semana),
+          (p) => !Number.isFinite(p.costo_kg) || p.costo_kg < 0 || !fechaHistoricaValida(p.mes),
         )
       ) {
-        throw new Error('Hay precios o fechas inválidos en Supabase.');
+        throw new Error('Hay precios o meses inválidos en Supabase.');
       }
 
       calcularSerie([], [], materiales, historicos);
@@ -580,12 +522,12 @@ export class HistoricoCostos implements OnInit, OnDestroy {
         if (!silencioso) this.cargandoProducto.set(true);
         await this.cargarCantidades(presentacion.id, solicitud);
       }
-      const semanas = this.semanas();
+      const periodos = this.periodos();
       if (this.modo() === 'producto') {
-        if (!this.desde() || this.desde() === semanasAnteriores[0])
-          this.desde.set(semanas[0] ?? '');
+        if (!this.desde() || this.desde() === periodosAnteriores[0])
+          this.desde.set(periodos[0] ?? '');
         if (!this.hasta() || this.hasta() === hastaAnterior)
-          this.hasta.set(semanas[semanas.length - 1] ?? '');
+          this.hasta.set(periodos[periodos.length - 1] ?? '');
       } else {
         this.sincronizarRangoMateria();
       }
@@ -628,10 +570,10 @@ export class HistoricoCostos implements OnInit, OnDestroy {
       if (!filas.length && !this.sinFormula())
         throw new Error('Esta presentación no tiene ingredientes registrados.');
       if (solicitud === this.solicitud && !this.destruido) {
-        const anteriores = this.semanas();
+        const anteriores = this.periodos();
         this.cantidades.set(filas);
         this.costos.set(costos);
-        const fechas = this.semanas();
+        const fechas = this.periodos();
         if (!this.desde() || this.desde() === anteriores[0]) this.desde.set(fechas[0] ?? '');
         if (!this.hasta() || this.hasta() === anteriores[anteriores.length - 1]) {
           this.hasta.set(fechas[fechas.length - 1] ?? '');

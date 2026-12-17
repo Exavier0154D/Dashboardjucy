@@ -10,7 +10,11 @@ import { coincideBusqueda } from '../../core/busqueda-texto';
 import { DataService } from '../../core/data.service';
 import { SelectionService } from '../../core/selection.service';
 import { DESPLEGABLES_SCROLL_PROVIDERS } from '../../core/desplegables-scroll';
-import { CostosPresentacion, CostosProduccionService } from '../../core/costos-produccion.service';
+import {
+  CostosPresentacion,
+  CostosProduccionService,
+  resolverEmpaque,
+} from '../../core/costos-produccion.service';
 import { mesActualEcuador, resolverManoObra, sumarCostoFinal } from '../../core/costos-calculos';
 import { resolverGastosIndirectos } from '../../core/gastos-indirectos-calculos';
 import { CostosEstandarService } from '../../core/costos-estandar.service';
@@ -60,8 +64,8 @@ export class Comparativa {
   readonly limiteMeses = 4;
   readonly rubros: { clave: Rubro; nombre: string }[] = [
     { clave: 'materiaPrima', nombre: 'Materia prima' },
-    { clave: 'empaque', nombre: 'Empaque actual' },
-    { clave: 'carton', nombre: 'Cartón actual' },
+    { clave: 'empaque', nombre: 'Empaque' },
+    { clave: 'carton', nombre: 'Cartón' },
     { clave: 'manoObra', nombre: 'Mano de obra' },
     { clave: 'gif', nombre: 'Gastos indirectos' },
     { clave: 'total', nombre: 'Costo por unidad' },
@@ -109,6 +113,7 @@ export class Comparativa {
       ...new Set([
         ...(datos?.manoObra.map((r) => r.mes.slice(0, 7)) ?? []),
         ...(datos?.gastosIndirectos.map((r) => r.mes.slice(0, 7)) ?? []),
+        ...(datos?.empaquesPorMes?.map((e) => e.mes) ?? []),
         ...(p ? this.estandares.mesesGuardados(p.id) : []),
         ...(p ? this.data.mesesMateriaPrima(p) : []),
       ]),
@@ -298,20 +303,21 @@ export class Comparativa {
     const mano = datos && mesMano ? resolverManoObra(datos.manoObra, `${mesMano}-01`) : null;
     const indirectos =
       datos && mesGif ? resolverGastosIndirectos(datos.gastosIndirectos, mesGif) : null;
-    const empaque = datos?.costoEmpaque ?? null;
-    const carton = datos?.costoCarton ?? null;
+    const envase = datos ? resolverEmpaque(datos, mes) : null;
+    const empaque = envase?.costoEmpaque ?? null;
+    const carton = envase?.costoCarton ?? null;
     const manoObra = mano?.costo_unitario ?? null;
     const gif = indirectos?.costo ?? null;
     const total =
-      empaque === null || carton === null || datos?.empaqueSinDato || datos?.cartonSinDato
+      empaque === null || carton === null || envase?.empaqueSinDato || envase?.cartonSinDato
         ? null
         : sumarCostoFinal(materiaPrima, empaque, manoObra, gif, carton);
     if (materiaPrima === null)
       avisos.push('Materia prima sin fórmula, cantidades o precios completos.');
-    if (datos) {
-      if (datos.empaqueSinDato) avisos.push('Empaque incompleto.');
-      if (datos.cartonSinDato) avisos.push('Cartón incompleto.');
-      if (datos.empaqueEstimado || datos.cartonEstimado)
+    if (datos && envase) {
+      if (envase.empaqueSinDato) avisos.push('Empaque incompleto.');
+      if (envase.cartonSinDato) avisos.push('Cartón incompleto.');
+      if (envase.empaqueEstimado || envase.cartonEstimado)
         avisos.push('Empaque o cartón estimados por referencia.');
       if (manoObra === null) avisos.push('Sin mano de obra vigente.');
       else if (mes && mano && mano.mes.slice(0, 7) !== mes)

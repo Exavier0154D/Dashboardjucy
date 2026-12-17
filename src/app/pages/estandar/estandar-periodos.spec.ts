@@ -3,18 +3,17 @@ import { TestBed } from '@angular/core/testing';
 import { DataService } from '../../core/data.service';
 import { CostosPresentacion, CostosProduccionService } from '../../core/costos-produccion.service';
 import { SelectionService } from '../../core/selection.service';
-import { calcularMateriaPrimaEnFecha, semanasDePrecios } from '../../core/materia-prima-calculos';
+import { calcularMateriaPrimaMensual } from '../../core/materia-prima-calculos';
 import { Presentacion, Producto } from '../../models/producto.model';
 import { Estandar } from './estandar';
 
 describe('Períodos visibles y cálculo del estándar', () => {
-  it('sincroniza los selectores cuando llegan opciones y al cambiar de mes o semana', async () => {
+  it('sincroniza el selector cuando llegan opciones y usa un solo precio por mes', async () => {
     const materiales = [{ id: 57, nombre: 'Coco', costo_kg: 0.35 }];
     const precios = [
-      { materia_prima_id: 57, semana: '2026-01-01', costo_kg: 0.24 },
-      { materia_prima_id: 57, semana: '2026-01-20', costo_kg: 0.26 },
-      { materia_prima_id: 57, semana: '2026-08-22', costo_kg: 0.32 },
-      { materia_prima_id: 57, semana: '2026-10-01', costo_kg: 0.24 },
+      { materia_prima_id: 57, mes: '2026-01-01', costo_kg: 0.26 },
+      { materia_prima_id: 57, mes: '2026-08-01', costo_kg: 0.32 },
+      { materia_prima_id: 57, mes: '2026-10-01', costo_kg: 0.24 },
     ];
     const meses = signal<string[]>([]);
     const sku: Presentacion = {
@@ -69,10 +68,8 @@ describe('Períodos visibles y cálculo del estándar', () => {
             cargando: signal(false),
             error: signal(null),
             mesesMateriaPrima: () => meses(),
-            semanasMateriaPrima: (_skus: Presentacion[], mes: string) =>
-              semanasDePrecios(mes, precios, new Set([57])),
-            materiaPrimaEnFecha: (p: Presentacion, fecha: string) =>
-              calcularMateriaPrimaEnFecha(p, fecha, materiales, precios),
+            materiaPrimaDelMes: (p: Presentacion, mes: string) =>
+              calcularMateriaPrimaMensual(p, mes, materiales, precios),
           },
         },
       ],
@@ -106,25 +103,19 @@ describe('Períodos visibles y cálculo del estándar', () => {
       '.cost-controls select',
     ) as NodeListOf<HTMLSelectElement>;
     expect(selects[0].value).toBe('2026-10');
-    expect(selects[1].value).toBe(component.semanaSeleccionada());
+    expect(selects).toHaveLength(1);
     selects[0].value = '2026-01';
     selects[0].dispatchEvent(new Event('change'));
     await fixture.whenStable();
     expect(component.mesSeleccionado()).toBe('2026-01');
-    expect(selects[1].value).toBe('2026-01-01');
-    expect(component.costoMateriaPrima()).toBeCloseTo(1.61312 * 0.24, 8);
+    expect(component.costoMateriaPrima()).toBeCloseTo(1.61312 * 0.26, 8);
     expect(
       fixture.nativeElement.querySelector('.cost-lines .cost-line__value').textContent,
-    ).toContain('0.39');
-    selects[1].value = '2026-01-20';
-    selects[1].dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect(component.semanaSeleccionada()).toBe(selects[1].value);
-    expect(component.costoMateriaPrima()).toBeCloseTo(1.61312 * 0.26, 8);
+    ).toContain('0.42');
+    expect(fixture.nativeElement.textContent).toContain('precio de enero de 2026');
     component.cambiarMes('2026-10');
     await fixture.whenStable();
     expect(selects[0].value).toBe('2026-10');
-    expect(selects[1].value).toBe('2026-10-01');
     expect(component.costoMateriaPrima()).toBeCloseTo(1.61312 * 0.24, 8);
     expect(selects[0].selectedOptions[0].textContent).not.toContain('Costo de referencia');
     expect(fixture.nativeElement.textContent).not.toContain('pendiente de actualización');
@@ -135,14 +126,14 @@ describe('Períodos visibles y cálculo del estándar', () => {
       litros: 0.2395,
       items: [{ ...sku.items[0], kg: 1.088288, litros: 0.2395 }],
     };
-    precios.push({ materia_prima_id: 57, semana: '2026-01-25', costo_kg: 0.35 });
+    precios.push({ materia_prima_id: 57, mes: '2026-02-01', costo_kg: 0.35 });
+    meses.set(['2026-01', '2026-02', '2026-08', '2026-10']);
     TestBed.inject(SelectionService).seleccionarProducto(
       { ...producto, id: botella239.productoId, presentaciones: [botella239] },
       botella239,
     );
     await fixture.whenStable();
-    component.cambiarMes('2026-01');
-    component.cambiarSemana('2026-01-25');
+    component.cambiarMes('2026-02');
     await fixture.whenStable();
     expect(component.costoMateriaPrima()).toBeCloseTo(0.381022727272727, 12);
     expect(component.valoracionMateriaPrima()!.detalle[0].kg).toBeCloseTo(1.08863636363636, 12);

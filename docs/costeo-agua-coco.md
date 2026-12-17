@@ -43,8 +43,8 @@ Las pruebas cambian los kg registrados a 0 y 99 y obtienen el mismo costo calcul
 ## Precios, períodos y tabla
 
 - Catálogo y estándar dinámico de Comparativa: `materia_prima.costo_kg`, obtenido por `DataService` desde Supabase.
-- Meses: `calcularMateriaPrimaMensual()` usa el último precio histórico vigente al cierre del mes. Antes del primer precio histórico se conserva la base histórica existente.
-- Estándar con selección semanal: precio vigente en la fecha elegida.
+- Meses: `calcularMateriaPrimaMensual()` usa el precio de ese mes en `precio_mensual` o, si falta, el último anterior. Antes del primer precio mensual se conserva la base histórica existente.
+- Estándar: precio del mes elegido, con la misma regla.
 - Gráfico histórico de producto: pasa el contexto de la presentación a `calcularSerie()` y ejecuta la misma regla. El histórico por kg de materia prima no aplica extracción.
 
 Con los precios del diagnóstico para el SKU 3, febrero al cierre ($0.25/kg) produce $0.272159090909… y marzo al cierre ($0.22/kg) produce $0.2395. Los precios no están fijados en producción: se toman de los registros cargados para la fecha.

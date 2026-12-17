@@ -3,7 +3,7 @@ import { agregarCostosProduccion } from './historico-calculos';
 describe('Gastos indirectos en el costo histórico', () => {
   it('mantiene cartón separado del empaque en cada fecha y no lo duplica en el total', () => {
     const [punto] = agregarCostosProduccion(
-      [{ semana: '2026-01-15', costo: 1, conBase: 0 }],
+      [{ fecha: '2026-01-15', costo: 1, conBase: 0 }],
       0.3,
       [{ mes: '2026-01-01', costo_unitario: 0.2 }],
       [{ mes: '2026-01-01', concepto: 'Energía', costo_unitario: 0.15, estimado: false }],
@@ -16,7 +16,7 @@ describe('Gastos indirectos en el costo histórico', () => {
   });
   it('suma solo el mes de cada fecha y deja pendientes los meses sin datos', () => {
     const serie = ['2025-12-31', '2026-01-01', '2026-01-31', '2026-02-01', '2026-03-01'].map(
-      (semana) => ({ semana, costo: 1, conBase: 0 }),
+      (fecha) => ({ fecha, costo: 1, conBase: 0 }),
     );
     const puntos = agregarCostosProduccion(
       serie,
@@ -39,7 +39,7 @@ describe('Gastos indirectos en el costo histórico', () => {
 
   it('mantiene el total pendiente si falta mano de obra aunque existan indirectos', () => {
     const [punto] = agregarCostosProduccion(
-      [{ semana: '2026-01-15', costo: 1, conBase: 0 }],
+      [{ fecha: '2026-01-15', costo: 1, conBase: 0 }],
       0.3,
       [],
       [{ mes: '2026-01-01', concepto: 'Energía', costo_unitario: 0.1, estimado: false }],

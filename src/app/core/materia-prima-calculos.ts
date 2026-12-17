@@ -7,7 +7,7 @@ import {
 import {
   calcularSerie,
   MaterialBase,
-  PrecioSemanal,
+  PrecioMensual,
   fechaHistoricaValida,
 } from '../shared/historico-costos/historico-calculos';
 
@@ -15,7 +15,7 @@ export function calcularMateriaPrimaMensual(
   presentacion: ContextoCosteo,
   mes: string,
   materiales: MaterialBase[],
-  precios: PrecioSemanal[],
+  precios: PrecioMensual[],
   reglas: readonly ReglaExtraccionCoco[] = REGLAS_EXTRACCION_COCO,
 ) {
   return calcularMateriaPrimaEnFecha(
@@ -39,7 +39,7 @@ export function calcularMateriaPrimaEnFecha(
   presentacion: ContextoCosteo,
   fecha: string,
   materiales: MaterialBase[],
-  precios: PrecioSemanal[],
+  precios: PrecioMensual[],
   reglas: readonly ReglaExtraccionCoco[] = REGLAS_EXTRACCION_COCO,
 ) {
   if (!fechaHistoricaValida(fecha)) throw new Error('Fecha de materia prima inválida.');
@@ -47,8 +47,8 @@ export function calcularMateriaPrimaEnFecha(
   const porMateria = new Map<number, number>();
   const detalle = presentacion.items.map((item) => {
     const vigente = precios
-      .filter((p) => p.materia_prima_id === item.materiaPrimaId && p.semana <= fecha)
-      .sort((a, b) => b.semana.localeCompare(a.semana))[0];
+      .filter((p) => p.materia_prima_id === item.materiaPrimaId && p.mes <= fecha)
+      .sort((a, b) => b.mes.localeCompare(a.mes))[0];
     const base = materiales.find((m) => m.id === item.materiaPrimaId);
     const precioKg = vigente?.costo_kg ?? base?.costo_kg ?? null;
     const valoracion =
@@ -61,7 +61,7 @@ export function calcularMateriaPrimaEnFecha(
       diferenciaKg: valoracion?.diferenciaKg ?? 0,
       rendimientoAplicado: valoracion?.rendimientoAplicado ?? false,
       precioKg,
-      fechaPrecio: vigente?.semana ?? null,
+      mesPrecio: vigente?.mes.slice(0, 7) ?? null,
     };
   });
   for (const item of presentacion.items) {
@@ -80,21 +80,4 @@ export function calcularMateriaPrimaEnFecha(
     porMateria,
     detalle,
   };
-}
-
-export function semanasDePrecios(
-  mes: string,
-  precios: PrecioSemanal[],
-  ids: Set<number>,
-): string[] {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return [];
-  const fechas = [
-    ...new Set(
-      precios
-        .filter((p) => ids.has(p.materia_prima_id) && p.semana.slice(0, 7) === mes)
-        .map((p) => p.semana),
-    ),
-  ].sort();
-
-  return fechas.length ? fechas : ['01', '08', '15', '22'].map((dia) => `${mes}-${dia}`);
 }

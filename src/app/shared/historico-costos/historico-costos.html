@@ -14,8 +14,8 @@
     <p>
       {{
         modo() === 'materia'
-          ? 'Evolución del precio semanal en USD por kilogramo.'
-          : 'Materia prima histórica y costo final estimado por presentación: formulación actual, empaque y cartón actuales, mano de obra vigente y gastos indirectos del mes de cada fecha.'
+          ? 'Evolución del precio mensual en USD por kilogramo.'
+          : 'Materia prima histórica y costo final estimado por presentación: formulación actual, empaque y cartón de cada mes, mano de obra vigente y gastos indirectos de cada mes.'
       }}
     </p>
     @if (modo() === 'producto' && producto() && presentacion()) {
@@ -114,116 +114,40 @@
     }
     <div class="date-filter" [class.range-filter]="modo() === 'materia'">
       <span class="filter-label">Desde</span>
-      @if (modo() === 'materia') {
-        <div class="period-steps">
-          <div class="period-step">
-            <span class="period-step-label">Mes</span>
-            <mat-select
-              id="historico-mes-desde"
-              class="history-period-select"
-              panelClass="jucy-filter-panel"
-              aria-label="Mes desde"
-              [value]="mesDesde()"
-              [disabled]="materiaId() === null || cargando()"
-              (selectionChange)="seleccionarMes('desde', $event.value)"
-            >
-              @for (mes of mesesDesde(); track mes) {
-                <mat-option [value]="mes">{{ nombreMes(mes) }}</mat-option>
-              }
-            </mat-select>
-          </div>
-          <div class="period-step">
-            <span class="period-step-label">Semana</span>
-            <mat-select
-              id="historico-desde"
-              class="history-period-select"
-              panelClass="jucy-filter-panel"
-              aria-label="Semana desde"
-              [value]="desde()"
-              [disabled]="!mesDesde() || cargando()"
-              (selectionChange)="seleccionarCorte('desde', $event.value)"
-            >
-              @for (fecha of semanasDesde(); track fecha) {
-                <mat-option [value]="fecha">{{ etiquetaSemana(fecha) }}</mat-option>
-              }
-            </mat-select>
-          </div>
-        </div>
-      } @else {
-        <mat-form-field appearance="outline" class="history-date" subscriptSizing="dynamic">
-          <input
-            matInput
-            aria-label="Fecha desde"
-            readonly
-            [matDatepicker]="calendarioDesde"
-            [value]="fechaCalendario(desde())"
-            (click)="calendarioDesde.open()"
-            (keydown.enter)="calendarioDesde.open()"
-            (dateChange)="seleccionarFecha('desde', $event.value)"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="calendarioDesde"></mat-datepicker-toggle>
-          <mat-datepicker #calendarioDesde panelClass="jucy-history-calendar"></mat-datepicker>
-        </mat-form-field>
-      }
+      <mat-select
+        id="historico-mes-desde"
+        class="history-period-select"
+        panelClass="jucy-filter-panel"
+        aria-label="Mes desde"
+        [value]="desde()"
+        [disabled]="cargando() || (modo() === 'materia' && materiaId() === null)"
+        (selectionChange)="seleccionarMes('desde', $event.value)"
+      >
+        @for (mes of mesesDesde(); track mes) {
+          <mat-option [value]="mes">{{ etiquetaMes(mes) }}</mat-option>
+        }
+      </mat-select>
     </div>
     <div class="date-filter" [class.range-filter]="modo() === 'materia'">
       <span class="filter-label">Hasta</span>
-      @if (modo() === 'materia') {
-        <div class="period-steps">
-          <div class="period-step">
-            <span class="period-step-label">Mes</span>
-            <mat-select
-              id="historico-mes-hasta"
-              class="history-period-select"
-              panelClass="jucy-filter-panel"
-              aria-label="Mes hasta"
-              [value]="mesHasta()"
-              [disabled]="!desde() || cargando()"
-              (selectionChange)="seleccionarMes('hasta', $event.value)"
-            >
-              @for (mes of mesesHasta(); track mes) {
-                <mat-option [value]="mes">{{ nombreMes(mes) }}</mat-option>
-              }
-            </mat-select>
-          </div>
-          <div class="period-step">
-            <span class="period-step-label">Semana</span>
-            <mat-select
-              id="historico-hasta"
-              class="history-period-select"
-              panelClass="jucy-filter-panel"
-              aria-label="Semana hasta"
-              [value]="hasta()"
-              [disabled]="!mesHasta() || cargando()"
-              (selectionChange)="seleccionarCorte('hasta', $event.value)"
-            >
-              @for (fecha of semanasHasta(); track fecha) {
-                <mat-option [value]="fecha">{{ etiquetaSemana(fecha) }}</mat-option>
-              }
-            </mat-select>
-          </div>
-        </div>
-      } @else {
-        <mat-form-field appearance="outline" class="history-date" subscriptSizing="dynamic">
-          <input
-            matInput
-            aria-label="Fecha hasta"
-            readonly
-            [matDatepicker]="calendarioHasta"
-            [value]="fechaCalendario(hasta())"
-            (click)="calendarioHasta.open()"
-            (keydown.enter)="calendarioHasta.open()"
-            (dateChange)="seleccionarFecha('hasta', $event.value)"
-          />
-          <mat-datepicker-toggle matIconSuffix [for]="calendarioHasta"></mat-datepicker-toggle>
-          <mat-datepicker #calendarioHasta panelClass="jucy-history-calendar"></mat-datepicker>
-        </mat-form-field>
-      }
+      <mat-select
+        id="historico-mes-hasta"
+        class="history-period-select"
+        panelClass="jucy-filter-panel"
+        aria-label="Mes hasta"
+        [value]="hasta()"
+        [disabled]="!desde() || cargando()"
+        (selectionChange)="seleccionarMes('hasta', $event.value)"
+      >
+        @for (mes of mesesHasta(); track mes) {
+          <mat-option [value]="mes">{{ etiquetaMes(mes) }}</mat-option>
+        }
+      </mat-select>
     </div>
   </div>
-  @if (fechaLimitePrecios()) {
+  @if (ultimoMesPrecios()) {
     <p class="note availability-note">
-      Último precio registrado: {{ fechaLimitePrecios() | date: 'dd/MM/yyyy' : 'UTC' }}.
+      Último precio registrado: {{ etiquetaMes(ultimoMesPrecios()) }}.
     </p>
   }
   <details class="methodology">
@@ -232,42 +156,41 @@
       La línea mantiene cada precio hasta su próxima actualización. Puntos verdes: precios
       históricos vigentes. Puntos grises: alguna materia utiliza el precio base de referencia
       anterior al primer registro (si no hay base histórica conservada, se usa el precio actual como
-      estimación). Se incluyen los límites del rango y las fechas registradas. Los precios de
-      materia prima no se promedian.
+      estimación). Hay un solo precio por materia prima y mes.
     </p>
     @if (modo() === 'producto') {
       <p class="note">
-        La línea verde representa la materia prima. El detalle por fecha incluye el costo final
-        estimado cuando existen todos sus componentes. Empaque y cartón actuales se suman por
-        separado en todo el período; no disponemos de su histórico. La mano de obra mantiene el
+        La línea verde representa la materia prima. El detalle por mes incluye el costo final
+        estimado cuando existen todos sus componentes. Empaque y cartón se suman por
+        separado con el precio de cada mes o el último anterior. La mano de obra mantiene el
         último valor conocido hasta su próxima actualización. Los gastos indirectos se suman
         únicamente para el mes registrado.
       </p>
     }
   </details>
   @if (modo() === 'producto') {
-    @if (costosActuales()?.empaqueEstimado) {
+    @if (avisosEmpaque().empaqueEstimado) {
       <p class="note">El empaque de este SKU es una referencia copiada del producto anterior.</p>
     }
-    @if (costosActuales()?.empaqueSinDato) {
+    @if (avisosEmpaque().empaqueSinDato) {
       <p class="note">Faltan datos de empaque; los registros ausentes aportan 0.</p>
     }
-    @if (costosActuales()?.cartonSinDato) {
+    @if (avisosEmpaque().cartonSinDato) {
       <p class="note">Falta el precio del cartón; aporta 0 al subtotal.</p>
     }
-    @if (costosActuales()?.cartonEstimado) {
+    @if (avisosEmpaque().cartonEstimado) {
       <p class="note">El cartón utiliza un precio de referencia.</p>
     }
     @if (puntosSinManoObra() > 0) {
       <p class="note" role="status">
-        {{ puntosSinManoObra() }} fechas sin mano de obra anterior disponible. Para esas fechas
+        {{ puntosSinManoObra() }} meses sin mano de obra anterior disponible. Para esos meses
         todavía no se puede calcular el costo final.
       </p>
     }
     @if (puntosSinIndirectos() > 0) {
       <p class="note" role="status">
-        {{ puntosSinIndirectos() }} fechas sin gastos indirectos registrados para su mes. Para esas
-        fechas el costo final queda pendiente.
+        {{ puntosSinIndirectos() }} meses sin gastos indirectos registrados. Para esos meses el
+        costo final queda pendiente.
       </p>
     }
   }
@@ -283,7 +206,7 @@
     }
   } @else if (sinFormula()) {
     <p role="status">Este SKU todavía no tiene fórmula para reconstruir su costo histórico.</p>
-  } @else if (semanas().length === 0) {
+  } @else if (periodos().length === 0) {
     <p role="status">
       No hay registros históricos fechados disponibles para esta vista. Los históricos de la base
       anterior todavía deben importarse; los precios actuales no se convierten en registros
@@ -292,14 +215,14 @@
   } @else if (modo() === 'materia' && !materiaActual()) {
     <p role="status">Busca una materia prima y selecciona una sugerencia para ver su histórico.</p>
   } @else if (modo() === 'materia' && (!desde() || !hasta())) {
-    <p role="status">Elige el mes y la semana de Desde y Hasta para consultar el histórico.</p>
+    <p role="status">Elige los meses Desde y Hasta para consultar el histórico.</p>
   } @else if (rangoInvalido()) {
     <p role="alert" class="error">
-      Selecciona ambas fechas. Desde debe ser anterior o igual a Hasta.
+      Selecciona ambos meses. Desde debe ser anterior o igual a Hasta.
     </p>
   } @else if (serie().length === 0) {
     <p role="status">
-      No hay semanas disponibles en este rango o falta seleccionar una presentación.
+      No hay meses disponibles en este rango o falta seleccionar una presentación.
     </p>
   } @else {
     @if (resumen(); as r) {
@@ -327,15 +250,15 @@
           </strong>
         </div>
       </div>
-      <p class="note">{{ r.semanasBase }} de {{ serie().length }} fechas utilizan precios base.</p>
+      <p class="note">{{ r.mesesBase }} de {{ serie().length }} meses utilizan precios base.</p>
     }
     <div
       class="chart"
       role="img"
       [attr.aria-label]="
         modo() === 'materia'
-          ? 'Evolución semanal del precio de la materia prima'
-          : 'Evolución semanal del costo del producto'
+          ? 'Evolución mensual del precio de la materia prima'
+          : 'Evolución mensual del costo del producto'
       "
     >
       <canvas baseChart [type]="'line'" [data]="chartData()" [options]="chartOptions()"></canvas>
@@ -343,19 +266,19 @@
     <p class="note trend-key">
       <span class="chart-key"><span></span>Precio histórico</span>
       <span class="chart-key chart-key--base"><span></span>Precio base de referencia</span>
-      <span>Consulta la variación entre fechas en el tooltip.</span>
+      <span>Consulta la variación entre meses en el tooltip.</span>
     </p>
     <details>
-      <summary>Ver valores por fecha</summary>
+      <summary>Ver valores por mes</summary>
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Fecha</th>
+              <th>Mes</th>
               <th>{{ modo() === 'materia' ? 'USD/kg' : 'Materia prima USD' }}</th>
               @if (modo() === 'producto') {
-                <th>Empaque actual USD</th>
-                <th>Cartón actual USD</th>
+                <th>Empaque USD</th>
+                <th>Cartón USD</th>
                 <th>Mano de obra USD</th>
                 <th>Mes de origen MO</th>
                 <th>Gastos indirectos USD</th>
@@ -366,19 +289,19 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of serie(); track p.semana; let i = $index) {
+            @for (p of serie(); track p.fecha; let i = $index) {
               <tr>
-                <td>{{ p.semana }}</td>
+                <td>{{ etiquetaMes(p.fecha) }}</td>
                 <td>${{ p.costo | number: '1.4-4' }}</td>
                 @if (modo() === 'producto') {
-                  <td>${{ costosActuales()?.costoEmpaque | number: '1.4-4' }}</td>
+                  <td>${{ empaques()[i]?.costoEmpaque | number: '1.4-4' }}</td>
                   <td>
-                    @if (costosActuales()?.cartonSinDato) {
+                    @if (empaques()[i]?.cartonSinDato) {
                       Sin dato
-                    } @else if (!costosActuales()?.cartonAplica) {
+                    } @else if (!empaques()[i]?.cartonAplica) {
                       No aplica
                     } @else {
-                      ${{ costosActuales()?.costoCarton | number: '1.4-4' }}
+                      ${{ empaques()[i]?.costoCarton | number: '1.4-4' }}
                     }
                   </td>
                   <td>

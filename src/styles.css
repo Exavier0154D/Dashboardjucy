@@ -88,19 +88,6 @@ app-materia-prima .material-controls .filter-row mat-select[aria-expanded='true'
   background: transparent;
   color: #158a61;
 }
-.jucy-history-calendar {
-  --mat-sys-primary: #19734d;
-  --mat-sys-on-primary: #fff;
-  --mat-sys-primary-container: #e1f5e7;
-  --mat-sys-on-primary-container: #174e36;
-}
-.jucy-history-calendar .mat-datepicker-content {
-  border: 1px solid #dce9e0;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 16px 40px #163d2926;
-}
-
 app-materia-prima .catalog-toolbar {
   position: relative;
   padding: 24px;

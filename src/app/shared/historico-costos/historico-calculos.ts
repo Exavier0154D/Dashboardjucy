@@ -6,9 +6,10 @@ import {
   resolverGastosIndirectos,
 } from '../../core/gastos-indirectos-calculos';
 
-export interface PrecioSemanal {
+export interface PrecioMensual {
   materia_prima_id: number;
-  semana: string;
+  /** Primer día del mes: AAAA-MM-01. */
+  mes: string;
   costo_kg: number;
 }
 export interface MaterialBase {
@@ -21,7 +22,7 @@ export interface CantidadMaterial {
   kg: number;
 }
 export interface PuntoHistorico {
-  semana: string;
+  fecha: string;
   costo: number;
   conBase: number;
   conAnterior?: number;
@@ -33,10 +34,10 @@ export function fechaHistoricaValida(fecha: string): boolean {
 }
 
 export function calcularSerie(
-  semanas: string[],
+  fechas: string[],
   cantidades: CantidadMaterial[],
   materiales: MaterialBase[],
-  precios: PrecioSemanal[],
+  precios: PrecioMensual[],
   contexto: ContextoCosteo | null = null,
   reglas: readonly ReglaExtraccionCoco[] = REGLAS_EXTRACCION_COCO,
 ): PuntoHistorico[] {
@@ -53,28 +54,29 @@ export function calcularSerie(
     }
     ids.add(m.id);
   }
-  if (semanas.some((s) => !fechaHistoricaValida(s))) throw new Error('Fecha del rango inválida.');
+  if (fechas.some((f) => !fechaHistoricaValida(f))) throw new Error('Fecha del rango inválida.');
   const bases = new Map(materiales.map((m) => [m.id, m.costo_kg]));
   const claves = new Set<string>();
-  const porMateria = new Map<number, PrecioSemanal[]>();
+  const porMateria = new Map<number, PrecioMensual[]>();
   for (const p of precios) {
     if (
       !Number.isSafeInteger(p.materia_prima_id) ||
       p.materia_prima_id <= 0 ||
-      !fechaHistoricaValida(p.semana) ||
+      !fechaHistoricaValida(p.mes) ||
+      !p.mes.endsWith('-01') ||
       !Number.isFinite(p.costo_kg) ||
       p.costo_kg < 0
     ) {
-      throw new Error('Precio histórico o fecha inválidos.');
+      throw new Error('Precio mensual o mes inválidos.');
     }
-    const clave = `${p.materia_prima_id}:${p.semana}`;
-    if (claves.has(clave)) throw new Error(`Precio semanal duplicado: ${clave}`);
+    const clave = `${p.materia_prima_id}:${p.mes}`;
+    if (claves.has(clave)) throw new Error(`Precio mensual duplicado: ${clave}`);
     claves.add(clave);
     const lista = porMateria.get(p.materia_prima_id) ?? [];
     lista.push(p);
     porMateria.set(p.materia_prima_id, lista);
   }
-  for (const lista of porMateria.values()) lista.sort((a, b) => a.semana.localeCompare(b.semana));
+  for (const lista of porMateria.values()) lista.sort((a, b) => a.mes.localeCompare(b.mes));
   const cantidadesPorId = new Map<number, number>();
   for (const c of cantidades) {
     if (!Number.isFinite(c.kg) || c.kg < 0) throw new Error('Cantidad de ingrediente inválida.');
@@ -82,7 +84,7 @@ export function calcularSerie(
       throw new Error(`Materia prima sin precio base: ${c.materia_prima_id}`);
     cantidadesPorId.set(c.materia_prima_id, (cantidadesPorId.get(c.materia_prima_id) ?? 0) + c.kg);
   }
-  return semanas.map((semana) => {
+  return fechas.map((fecha) => {
     let costo = 0,
       conBase = 0,
       conAnterior = 0;
@@ -95,7 +97,7 @@ export function calcularSerie(
         indice = -1;
       while (inicio <= fin) {
         const centro = Math.floor((inicio + fin) / 2);
-        if (lista[centro].semana <= semana) {
+        if (lista[centro].mes <= fecha) {
           indice = centro;
           inicio = centro + 1;
         } else fin = centro - 1;
@@ -107,10 +109,10 @@ export function calcularSerie(
         vigente?.costo_kg ?? bases.get(id)!, reglas);
       if (valoracion.kgCosteo === 0) continue;
       if (!vigente) conBase++;
-      else if (vigente.semana < semana) conAnterior++;
+      else if (vigente.mes < fecha) conAnterior++;
       costo += valoracion.costo;
     }
-    return { semana, costo, conBase, conAnterior };
+    return { fecha, costo, conBase, conAnterior };
   });
 }
 
@@ -135,9 +137,9 @@ export function agregarCostosProduccion(
   carton: number = 0,
 ): PuntoCostoFinal[] {
   return serie.map((p) => {
-    const vigente = resolverManoObra(registros, p.semana);
+    const vigente = resolverManoObra(registros, p.fecha);
     const manoObra = vigente?.costo_unitario ?? null;
-    const gif = resolverGastosIndirectos(gastosIndirectos, p.semana.slice(0, 7));
+    const gif = resolverGastosIndirectos(gastosIndirectos, p.fecha.slice(0, 7));
     return {
       ...p,
       empaque,
