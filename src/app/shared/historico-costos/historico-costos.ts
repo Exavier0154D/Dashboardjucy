@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -41,6 +42,14 @@ import {
   PrecioMensual,
 } from './historico-calculos';
 
+export type MetricaHistorico = 'materia' | 'empaque' | 'total';
+
+const ETIQUETAS_METRICA: Record<MetricaHistorico, { corta: string; serie: string }> = {
+  materia: { corta: 'MP', serie: 'Materia prima USD/presentación' },
+  empaque: { corta: 'Empaque', serie: 'Empaque y cartón USD/presentación' },
+  total: { corta: 'MP + empaque', serie: 'Materia prima + empaque USD/presentación' },
+};
+
 @Component({
   selector: 'app-historico-costos',
   standalone: true,
@@ -60,6 +69,19 @@ import {
 })
 export class HistoricoCostos implements OnInit, OnDestroy {
   readonly modo = input<'materia' | 'producto'>('materia');
+  /** Métrica con la que abre el gráfico en modo producto. */
+  readonly metricaInicial = input<MetricaHistorico>('materia');
+  readonly metrica = linkedSignal(() => this.metricaInicial());
+  readonly opcionesMetrica: { valor: MetricaHistorico; texto: string }[] = [
+    { valor: 'materia', texto: 'Materia prima' },
+    { valor: 'empaque', texto: 'Empaque y cartón' },
+    { valor: 'total', texto: 'MP + empaque' },
+  ];
+  /** Métrica efectiva: en modo materia siempre es el precio por kg. */
+  readonly metricaActiva = computed<MetricaHistorico>(() =>
+    this.modo() === 'producto' ? this.metrica() : 'materia',
+  );
+  readonly etiquetaMetrica = computed(() => ETIQUETAS_METRICA[this.metricaActiva()].corta);
   private readonly anioActual = mesActualEcuador().slice(0, 4);
   readonly anio = signal(this.anioActual);
   readonly producto = input<Producto | null>(null);
@@ -262,11 +284,22 @@ export class HistoricoCostos implements OnInit, OnDestroy {
   readonly puntosSinIndirectos = computed(
     () => this.serieFinal().filter((p) => p.indirectos === null).length,
   );
+  /** Valores graficados según la métrica elegida. */
+  readonly valores = computed(() => {
+    const metrica = this.metricaActiva();
+    return this.serie().map((p, i) => {
+      if (metrica === 'materia') return p.costo;
+      const e = this.empaques()[i];
+      const empaque = (e?.costoEmpaque ?? 0) + (e?.costoCarton ?? 0);
+      return metrica === 'empaque' ? empaque : p.costo + empaque;
+    });
+  });
   readonly resumen = computed(() => {
     const puntos = this.serie();
-    if (!puntos.length) return null;
-    const inicial = puntos[0].costo,
-      ultimo = puntos[puntos.length - 1].costo;
+    const valores = this.valores();
+    if (!puntos.length || valores.length !== puntos.length) return null;
+    const inicial = valores[0],
+      ultimo = valores[valores.length - 1];
     return {
       inicial,
       ultimo,
@@ -279,8 +312,11 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     labels: this.serie().map((p) => this.etiquetaMes(p.fecha)),
     datasets: [
       {
-        label: this.modo() === 'materia' ? 'Precio USD/kg' : 'Costo MP USD/presentación',
-        data: this.serie().map((p) => p.costo),
+        label:
+          this.modo() === 'materia'
+            ? 'Precio USD/kg'
+            : ETIQUETAS_METRICA[this.metricaActiva()].serie,
+        data: this.valores(),
         borderColor: '#2b8069',
         backgroundColor: (context) => {
           const area = context.chart.chartArea;
@@ -291,8 +327,12 @@ export class HistoricoCostos implements OnInit, OnDestroy {
           gradient.addColorStop(1, `rgba(${rgb}, 0.02)`);
           return gradient;
         },
-        pointBackgroundColor: this.serie().map((p) => (p.conBase > 0 ? '#94a3b8' : '#2b8069')),
-        pointBorderColor: this.serie().map((p) => (p.conBase > 0 ? '#64748b' : '#2b8069')),
+        pointBackgroundColor: this.serie().map((p) =>
+          p.conBase > 0 && this.metricaActiva() !== 'empaque' ? '#94a3b8' : '#2b8069',
+        ),
+        pointBorderColor: this.serie().map((p) =>
+          p.conBase > 0 && this.metricaActiva() !== 'empaque' ? '#64748b' : '#2b8069',
+        ),
         pointRadius: 3,
         pointHoverRadius: 6,
         pointHitRadius: 16,
@@ -305,7 +345,7 @@ export class HistoricoCostos implements OnInit, OnDestroy {
     ],
   }));
   readonly chartOptions = computed<ChartConfiguration<'line'>['options']>(() => {
-    const valores = this.serie().map((p) => p.costo);
+    const valores = this.valores();
     const minimo = valores.length ? Math.min(...valores) : 0;
     const maximo = valores.length ? Math.max(...valores) : 0;
     const margen = Math.max((maximo - minimo) * 0.1, maximo * 0.01, 0.0001);
@@ -339,16 +379,18 @@ export class HistoricoCostos implements OnInit, OnDestroy {
             afterLabel: (ctx) => {
               const punto = this.serie()[ctx.dataIndex];
               if (!punto) return '';
-              const anterior = this.serie()[ctx.dataIndex - 1];
-              const cambio = anterior ? punto.costo - anterior.costo : null;
+              const actual = this.valores()[ctx.dataIndex];
+              const anterior = this.valores()[ctx.dataIndex - 1];
+              const cambio = anterior !== undefined ? actual - anterior : null;
               const variacion =
                 cambio === null
                   ? ''
                   : `Cambio: ${cambio > 0 ? '+' : ''}$${cambio.toFixed(4)}${
-                      anterior.costo > 0
-                        ? ` (${cambio > 0 ? '+' : ''}${((cambio / anterior.costo) * 100).toFixed(2)} %)`
+                      anterior > 0
+                        ? ` (${cambio > 0 ? '+' : ''}${((cambio / anterior) * 100).toFixed(2)} %)`
                         : ''
                     } respecto al mes anterior`;
+              if (this.metricaActiva() === 'empaque') return [variacion].filter(Boolean);
               return [
                 variacion,
                 punto.conBase > 0 ? `${punto.conBase} materia(s) con precio base histórico` : '',

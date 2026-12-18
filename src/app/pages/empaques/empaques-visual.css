@@ -231,3 +231,8 @@
     }
   }
 }
+
+.empaque-historico {
+  display: block;
+  margin-top: 20px;
+}

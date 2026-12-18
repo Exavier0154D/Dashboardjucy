@@ -14,6 +14,7 @@ import {
 } from '../../models/empaque.model';
 import { coincideBusqueda } from '../../core/busqueda-texto';
 import { MaterialesPorPresentacion } from './materiales-presentacion';
+import { HistoricoCostos } from '../../shared/historico-costos/historico-costos';
 import { LEYENDA_RENDIMIENTO_COCO, revisarBaseCoco } from '../../core/costeo-coco';
 
 const COLORES_EMPAQUE: Record<(typeof TIPOS_EMPAQUE_BASE)[number], string> = {
@@ -24,7 +25,7 @@ const COLORES_EMPAQUE: Record<(typeof TIPOS_EMPAQUE_BASE)[number], string> = {
 
 @Component({
   selector: 'app-empaques',
-  imports: [DecimalPipe, RouterLink, BaseChartDirective, MatIconModule, MaterialesPorPresentacion],
+  imports: [DecimalPipe, RouterLink, BaseChartDirective, MatIconModule, MaterialesPorPresentacion, HistoricoCostos],
   templateUrl: './empaques.html',
   styleUrls: ['./empaques.css', './empaques-visual.css'],
 })

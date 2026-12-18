@@ -31,6 +31,23 @@
       <mat-icon>refresh</mat-icon>{{ cargando() ? 'Actualizando…' : 'Actualizar datos' }}
     </button>
   </p>
+  @if (modo() === 'producto') {
+    <div class="metric-switch" role="group" aria-label="Métrica del gráfico">
+      <span class="filter-label">Ver gráfico de</span>
+      <div class="metric-options">
+        @for (o of opcionesMetrica; track o.valor) {
+          <button
+            type="button"
+            [class.active]="metrica() === o.valor"
+            [attr.aria-pressed]="metrica() === o.valor"
+            (click)="metrica.set(o.valor)"
+          >
+            {{ o.texto }}
+          </button>
+        }
+      </div>
+    </div>
+  }
   <div class="filters" [class.filters--material]="modo() === 'materia'">
     @if (modo() === 'materia') {
       <div class="material-filter">
@@ -160,7 +177,8 @@
     </p>
     @if (modo() === 'producto') {
       <p class="note">
-        La línea verde representa la materia prima. El detalle por mes incluye el costo final
+        La línea verde representa la métrica elegida: materia prima, empaque y cartón, o la suma
+        de ambos. El detalle por mes incluye el costo final
         estimado cuando existen todos sus componentes. Empaque y cartón se suman por
         separado con el precio de cada mes o el último anterior. La mano de obra mantiene el
         último valor conocido hasta su próxima actualización. Los gastos indirectos se suman
@@ -228,19 +246,19 @@
     @if (resumen(); as r) {
       <div class="metrics">
         <div>
-          <span>{{ modo() === 'producto' ? 'MP al inicio' : 'Inicio del período' }}</span
+          <span>{{ modo() === 'producto' ? etiquetaMetrica() + ' al inicio' : 'Inicio del período' }}</span
           ><strong>${{ r.inicial | number: '1.4-4' }}</strong>
         </div>
         <div>
-          <span>{{ modo() === 'producto' ? 'MP al final' : 'Fin del período' }}</span
+          <span>{{ modo() === 'producto' ? etiquetaMetrica() + ' al final' : 'Fin del período' }}</span
           ><strong>${{ r.ultimo | number: '1.4-4' }}</strong>
         </div>
         <div>
-          <span>{{ modo() === 'producto' ? 'Variación MP USD' : 'Variación USD' }}</span
+          <span>{{ modo() === 'producto' ? 'Variación ' + etiquetaMetrica() + ' USD' : 'Variación USD' }}</span
           ><strong>${{ r.diferencia | number: '1.4-4' }}</strong>
         </div>
         <div>
-          <span>{{ modo() === 'producto' ? 'Variación MP %' : 'Variación %' }}</span
+          <span>{{ modo() === 'producto' ? 'Variación ' + etiquetaMetrica() + ' %' : 'Variación %' }}</span
           ><strong>
             @if (r.porcentaje !== null) {
               {{ r.porcentaje | number: '1.2-2' }} %
@@ -250,7 +268,9 @@
           </strong>
         </div>
       </div>
-      <p class="note">{{ r.mesesBase }} de {{ serie().length }} meses utilizan precios base.</p>
+      @if (metricaActiva() !== 'empaque') {
+        <p class="note">{{ r.mesesBase }} de {{ serie().length }} meses utilizan precios base.</p>
+      }
     }
     <div
       class="chart"
@@ -258,7 +278,7 @@
       [attr.aria-label]="
         modo() === 'materia'
           ? 'Evolución mensual del precio de la materia prima'
-          : 'Evolución mensual del costo del producto'
+          : 'Evolución mensual del costo del producto: ' + etiquetaMetrica()
       "
     >
       <canvas baseChart [type]="'line'" [data]="chartData()" [options]="chartOptions()"></canvas>

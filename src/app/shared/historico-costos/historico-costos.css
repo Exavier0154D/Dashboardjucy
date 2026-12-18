@@ -669,3 +669,42 @@ select {
     grid-column: 1/-1;
   }
 }
+
+.metric-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.metric-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #d7ebdf;
+  border-radius: 999px;
+  background: #f4faf6;
+}
+.metric-options button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #3f6b5a;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.metric-options button:hover {
+  background: #e3f2e9;
+}
+.metric-options button.active {
+  background: #2b8069;
+  color: #fff;
+}
+.metric-options button:focus-visible {
+  outline: 2px solid #48c5b4;
+  outline-offset: 2px;
+}
