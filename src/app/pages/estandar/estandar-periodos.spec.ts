@@ -135,11 +135,11 @@ describe('Períodos visibles y cálculo del estándar', () => {
     await fixture.whenStable();
     component.cambiarMes('2026-02');
     await fixture.whenStable();
-    expect(component.costoMateriaPrima()).toBeCloseTo(0.381022727272727, 12);
-    expect(component.valoracionMateriaPrima()!.detalle[0].kg).toBeCloseTo(1.08863636363636, 12);
+    expect(component.costoMateriaPrima()).toBeCloseTo(0.279416666666667, 12);
+    expect(component.valoracionMateriaPrima()!.detalle[0].kg).toBeCloseTo(0.798333333333333, 12);
     expect(component.valoracionMateriaPrima()!.detalle[0].kgRegistrados).toBe(1.088288);
     expect(botella239.items[0].kg).toBe(1.088288);
     expect(fixture.nativeElement.querySelector('app-costeo-coco')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('$0.38');
+    expect(fixture.nativeElement.textContent).toContain('$0.28');
   });
 });

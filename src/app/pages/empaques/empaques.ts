@@ -14,6 +14,7 @@ import {
 } from '../../models/empaque.model';
 import { coincideBusqueda } from '../../core/busqueda-texto';
 import { MaterialesPorPresentacion } from './materiales-presentacion';
+import { LEYENDA_RENDIMIENTO_COCO, revisarBaseCoco } from '../../core/costeo-coco';
 
 const COLORES_EMPAQUE: Record<(typeof TIPOS_EMPAQUE_BASE)[number], string> = {
   Botella: '#16a679',
@@ -40,6 +41,7 @@ export class Empaques {
   readonly soloIncompletos = signal(false);
   readonly mostrarGraficos = signal(true);
   readonly presentacionDetalleId = signal<number | null>(null);
+  readonly leyendaCoco = LEYENDA_RENDIMIENTO_COCO;
   actualizarAhora(): void {
     void this.data.actualizarAhora();
   }
@@ -98,6 +100,7 @@ export class Empaques {
           referencia,
           preliminar,
           pct: preliminar !== null && preliminar > 0 ? (total / preliminar) * 100 : null,
+          extraccionCoco: revisarBaseCoco(presentacion).confirmado,
           componentesEmpaque,
         };
       }),

@@ -1,10 +1,10 @@
 import type { ItemPresentacion, Presentacion } from '../models/producto.model';
 import { valorarMateriaPrimaRegistrada } from './costos-calculos';
 
-export const RENDIMIENTO_AGUA_COCO = 0.22;
-export const DESPERDICIO_AGUA_COCO = 0.78;
+export const RENDIMIENTO_AGUA_COCO = 0.3;
+export const DESPERDICIO_AGUA_COCO = 0.7;
 export const LEYENDA_RENDIMIENTO_COCO =
-  'Rendimiento del coco: 22% aprovechable y 78% cáscara y residuos. El costo de materia prima se calcula a partir del agua de coco requerida, convirtiéndola a coco entero y multiplicando por su precio vigente.';
+  'Rendimiento del coco: 30% aprovechable y 70% cáscara y residuos. El costo de materia prima se calcula a partir del agua de coco requerida, convirtiéndola a coco entero y multiplicando por su precio vigente.';
 
 export type ContextoCosteo = Pick<Presentacion, 'items'> &
   Partial<Pick<Presentacion, 'id' | 'productoId' | 'litros' | 'ingredientes'>>;
@@ -19,7 +19,7 @@ export interface ReglaExtraccionCoco {
   aguaAprovechablePorPresentacion?: Readonly<Record<number, number>>;
 }
 
-// Precio del material 57 confirmado expresamente por el usuario para Original Jucy.
+// El usuario confirma que el Coco 57 se compra por kilo de coco entero, para toda el agua de coco.
 // La densidad se configura aquí; otras bases/productos requieren confirmación explícita.
 export const REGLAS_EXTRACCION_COCO: readonly ReglaExtraccionCoco[] = [
   {
@@ -29,6 +29,29 @@ export const REGLAS_EXTRACCION_COCO: readonly ReglaExtraccionCoco[] = [
     densidadKgPorLitro: 1,
     evidencia:
       'Usuario confirma que el precio del Coco 57 para Agua de Coco Original Jucy corresponde a coco entero antes de extracción.',
+  },
+  {
+    productoId: 'catalogo-2026-65160da70dc34e317786b4fc',
+    materiaPrimaId: 57,
+    precioCocoEnteroConfirmado: true,
+    densidadKgPorLitro: 1,
+    evidencia: 'Agua de Coco Original Prunus: el Coco 57 se compra por kilo de coco entero.',
+  },
+  {
+    productoId: 'catalogo-2026-49cae39ff2b78bf9f5820c99',
+    materiaPrimaId: 57,
+    precioCocoEnteroConfirmado: true,
+    densidadKgPorLitro: 1,
+    evidencia: 'Agua de Coco Original Sweet & Coffee: el Coco 57 se compra por kilo de coco entero.',
+  },
+  {
+    productoId: 'catalogo-2026-75180d1e09c240bdb5557492',
+    materiaPrimaId: 57,
+    precioCocoEnteroConfirmado: true,
+    densidadKgPorLitro: 1,
+    evidencia:
+      'Agua de Coco y Pitahaya: el Coco 57 se compra por kilo de coco entero; la fórmula registra 0.351 L de agua de coco en 355 ml.',
+    aguaAprovechablePorPresentacion: { 9: 0.351 },
   },
 ];
 

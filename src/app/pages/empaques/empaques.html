@@ -297,6 +297,9 @@
               }
             </p>
           </div>
+          @if (d.extraccionCoco) {
+            <p class="card-sub coco-yield-note">{{ leyendaCoco }}</p>
+          }
           @if (d.cartonPendiente) {
             <p class="badge badge--warn">
               Falta registrar el costo de cartón de este SKU. El subtotal está incompleto.

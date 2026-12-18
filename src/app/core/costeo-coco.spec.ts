@@ -75,22 +75,22 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
     { materia_prima_id: 57, mes: '2026-03-01', costo_kg: 0.22 },
   ];
 
-  it('ejecuta 0.2395 / 0.22 × 0.35 en el catálogo, dejando el kg registrado solo como referencia', () => {
+  it('ejecuta 0.2395 / 0.30 × 0.35 en el catálogo, dejando el kg registrado solo como referencia', () => {
     const entrada = datos();
     const original = structuredClone(entrada);
     const p = mapearCatalogo(entrada).productos[0].presentaciones[0];
-    expect(p.items[0].kgCosteo).toBeCloseTo(1.08863636363636, 12);
-    expect(p.items[0].diferenciaKg).toBeCloseTo(1.08863636363636 - 1.088288, 12);
+    expect(p.items[0].kgCosteo).toBeCloseTo(0.798333333333333, 12);
+    expect(p.items[0].diferenciaKg).toBeCloseTo(0.798333333333333 - 1.088288, 12);
     expect(p.items[0].rendimientoAplicado).toBe(true);
-    expect(p.totalCosto).toBeCloseTo(0.381022727272727, 12);
-    expect(p.totalCosto!.toFixed(2)).toBe('0.38');
+    expect(p.totalCosto).toBeCloseTo(0.279416666666667, 12);
+    expect(p.totalCosto!.toFixed(2)).toBe('0.28');
     expect(p.totalCosto).not.toBeCloseTo(1.088288 * 0.35, 8);
     expect(p.items[0].kg).toBe(1.088288);
     expect(entrada).toEqual(original);
     expect(revisarBaseCoco(p).confirmado).toBe(true);
   });
 
-  it('350 ml a 0.20/kg cuestan 0.3181818 y se muestran como 0.32 aunque el kg registrado sea 0 o 99', () => {
+  it('350 ml a 0.20/kg cuestan 0.2333333 y se muestran como 0.23 aunque el kg registrado sea 0 o 99', () => {
     for (const kg of [0, 99, 1.5909090909]) {
       const entrada = datos();
       entrada.presentaciones[0].litros = 0.35;
@@ -98,16 +98,16 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
       entrada.items[0].kg = kg;
       const p = mapearCatalogo(entrada).productos[0].presentaciones[0];
       expect(p.items[0].kg).toBe(kg);
-      expect(p.items[0].kgCosteo).toBeCloseTo(1.59090909090909, 12);
-      expect(p.totalCosto).toBeCloseTo(0.318181818181818, 12);
-      expect(p.totalCosto!.toFixed(2)).toBe('0.32');
+      expect(p.items[0].kgCosteo).toBeCloseTo(1.16666666666667, 12);
+      expect(p.totalCosto).toBeCloseTo(0.233333333333333, 12);
+      expect(p.totalCosto!.toFixed(2)).toBe('0.23');
       const enFecha = calcularMateriaPrimaEnFecha(
         p,
         '2026-01-01',
         [{ id: 57, nombre: 'Coco', costo_kg: 0.2 }],
         [],
       )!;
-      expect(enFecha.costo).toBeCloseTo(0.318181818181818, 12);
+      expect(enFecha.costo).toBeCloseTo(0.233333333333333, 12);
       expect(enFecha.detalle[0].kgRegistrados).toBe(kg);
     }
   });
@@ -116,12 +116,12 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
     const p = mapearCatalogo(datos()).productos[0].presentaciones[0];
     const febrero = calcularMateriaPrimaMensual(p, '2026-02', materiales, precios)!;
     const marzo = calcularMateriaPrimaMensual(p, '2026-03', materiales, precios)!;
-    expect(febrero.costo).toBeCloseTo(0.272159090909091, 12);
-    expect(marzo.costo).toBeCloseTo(0.2395, 12);
+    expect(febrero.costo).toBeCloseTo(0.199583333333333, 12);
+    expect(marzo.costo).toBeCloseTo(0.175633333333333, 12);
     expect(febrero.detalle[0].precioKg).toBe(0.25);
     expect(marzo.detalle[0].precioKg).toBe(0.22);
     expect(calcularMateriaPrimaEnFecha(p, '2026-03-01', materiales, precios)!.costo).toBeCloseTo(
-      1.0886363636363636 * 0.22,
+      0.7983333333333333 * 0.22,
       12,
     );
     const serie = calcularSerie(
@@ -137,9 +137,9 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
   it('actualiza unidad y litro sin redondear los rubros, también en el histórico', () => {
     const p = mapearCatalogo(datos()).productos[0].presentaciones[0];
     const total = sumarCostoFinal(p.totalCosto, 0.16012, 0.0123005718, 0.0265, 0.448 / 12)!;
-    expect(total).toBeCloseTo(0.381022727272727 + 0.16012 + 0.0123005718 + 0.0265 + 0.448 / 12, 12);
-    expect(total.toFixed(2)).toBe('0.62');
-    expect((total / p.litros).toFixed(2)).toBe('2.58');
+    expect(total).toBeCloseTo(0.279416666666667 + 0.16012 + 0.0123005718 + 0.0265 + 0.448 / 12, 12);
+    expect(total.toFixed(2)).toBe('0.52');
+    expect((total / p.litros).toFixed(2)).toBe('2.15');
     expect(total).not.toBe(0.38 + 0.16 + 0.04 + 0.01 + 0.03);
     const serie = calcularSerie(
       ['2026-01-01'],
@@ -162,7 +162,7 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
     const entrada = datos();
     const p = mapearCatalogo(entrada, [{ ...REGLAS_EXTRACCION_COCO[0], densidadKgPorLitro: 1.03 }])
       .productos[0].presentaciones[0];
-    expect(p.totalCosto).toBeCloseTo(((0.2395 * 1.03) / 0.22) * 0.35, 12);
+    expect(p.totalCosto).toBeCloseTo(((0.2395 * 1.03) / 0.3) * 0.35, 12);
     for (const reglas of [
       [],
       [{ ...REGLAS_EXTRACCION_COCO[0], precioCocoEnteroConfirmado: false }],
@@ -172,7 +172,7 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
       expect(revisarBaseCoco(original, reglas).confirmado).toBe(false);
     }
     expect(RENDIMIENTO_AGUA_COCO + DESPERDICIO_AGUA_COCO).toBe(1);
-    expect(cocoNecesario(0.35, 1)).toBeCloseTo(1.59090909090909, 12);
+    expect(cocoNecesario(0.35, 1)).toBeCloseTo(1.16666666666667, 12);
     expect(() => cocoNecesario(0.35, 0)).toThrow();
   });
 
@@ -203,7 +203,7 @@ describe('Extracción dinámica desde agua aprovechable y precio confirmado', ()
     expect(revisarBaseCoco(p).pendientes).toEqual([57]);
     const reglas = [{ ...REGLAS_EXTRACCION_COCO[0], aguaAprovechablePorPresentacion: { 3: 0.08 } }];
     const comprobada = mapearCatalogo(entrada, reglas).productos[0].presentaciones[0];
-    expect(comprobada.totalCosto).toBeCloseTo((0.08 / 0.22) * 0.35 + 0.01 * 2, 12);
+    expect(comprobada.totalCosto).toBeCloseTo((0.08 / 0.3) * 0.35 + 0.01 * 2, 12);
     expect(comprobada.items[1].costo).toBe(0.02);
     expect(
       valorarIngrediente(null, { materiaPrimaId: 2, ingrediente: 'Azúcar', kg: 0.01 }, 2).costo,

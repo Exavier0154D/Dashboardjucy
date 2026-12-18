@@ -173,9 +173,9 @@ describe('Comparativa con el estándar', () => {
     agregar('2026-02');
     agregar('2026-03');
     await fixture.whenStable();
-    expect(component.estandar().valores.materiaPrima).toBeCloseTo(0.381022727272727, 12);
+    expect(component.estandar().valores.materiaPrima).toBeCloseTo(0.279416666666667, 12);
     expect(component.estandar().valores.total).toBeCloseTo(
-      0.381022727272727 + 0.16012 + 0.448 / 12 + 0.0123005718 + 0.0265,
+      0.279416666666667 + 0.16012 + 0.448 / 12 + 0.0123005718 + 0.0265,
       12,
     );
     expect(component.estandar().valores.litro).toBeCloseTo(
@@ -183,15 +183,15 @@ describe('Comparativa con el estándar', () => {
       12,
     );
     const tabla: HTMLElement = fixture.nativeElement.querySelector('table');
-    expect(tabla.textContent).toContain('$0.38');
-    expect(tabla.textContent).toContain('$0.62');
-    expect(tabla.textContent).toContain('$2.58');
+    expect(tabla.textContent).toContain('$0.28');
+    expect(tabla.textContent).toContain('$0.52');
+    expect(tabla.textContent).toContain('$2.15');
     expect(fixture.nativeElement.querySelectorAll('.coco-yield-note')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('app-costeo-coco')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Origen del precio registrado');
     expect(coco.items[0].kg).toBe(1.088288);
-    expect(component.comparaciones()[0].valores.materiaPrima).toBeCloseTo(0.272159090909091, 12);
-    expect(component.comparaciones()[1].valores.materiaPrima).toBeCloseTo(0.2395, 12);
+    expect(component.comparaciones()[0].valores.materiaPrima).toBeCloseTo(0.199583333333333, 12);
+    expect(component.comparaciones()[1].valores.materiaPrima).toBeCloseTo(0.175633333333333, 12);
     for (const periodo of component.comparaciones()) {
       expect(periodo.valores.total).toBeCloseTo(
         periodo.valores.materiaPrima! + 0.16012 + 0.448 / 12 + 0.0123005718 + 0.0265,
@@ -222,7 +222,7 @@ describe('Comparativa con el estándar', () => {
       },
     ]);
     await fixture.whenStable();
-    expect(component.estandar().valores.materiaPrima).toBeCloseTo(0.381022727272727, 12);
+    expect(component.estandar().valores.materiaPrima).toBeCloseTo(0.279416666666667, 12);
     expect(component.estandar().avisos.join(' ')).toContain('Base del coco pendiente');
     expect(fixture.nativeElement.querySelectorAll('.coco-yield-note')).toHaveLength(0);
   });
